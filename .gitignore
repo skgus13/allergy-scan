@@ -52,3 +52,7 @@ pnpm-debug.log*
 *.swo
 .DS_Store
 Thumbs.db
+
+# Generated OCR outputs and local C002 vocabulary
+/backend/ocr_output/
+/backend/data/c002/

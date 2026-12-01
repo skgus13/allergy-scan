@@ -1,0 +1,42 @@
+{
+  "경화유지": {
+    "spelling_evidence": {"source": "package_label", "example": "맥심 모카골드 제로슈거 커피믹스"},
+    "related_search_names": ["식물성경화유지", "카카오경화유지", "식물성경화유지3"]
+  },
+  "부분경화유": {
+    "spelling_evidence": {"source": "food_labeling_example", "example": "식물성유지(부분경화유), 제2025-60호"},
+    "related_search_names": ["팜올레인부분경화유"]
+  },
+  "녹차": {
+    "spelling_evidence": {"source": "package_label", "example": "몬스터 에너지 울트라 시트라의 차추출물(녹차)"},
+    "related_search_names": ["건조녹차", "덖은녹차", "발효녹차", "분말녹차"]
+  },
+  "과라나추출분말": {
+    "spelling_evidence": {
+      "source": "package_label",
+      "example": "몬스터 에너지 울트라 시트라 원재료 표시",
+      "report_number": "19980449002601"
+    },
+    "related_search_names": []
+  },
+  "미강": {
+    "spelling_evidence": {"source": "c002_source_spelling", "example": "쌀겨(미강)유추출물"},
+    "related_search_names": ["발효미강", "현미미강", "볶은미강", "유기농미강"]
+  },
+  "크랜베리": {
+    "spelling_evidence": {"source": "c002_source_spelling", "example": "덩굴월귤(크랜베리)색소"},
+    "related_search_names": ["건조크랜베리", "냉동크랜베리"]
+  },
+  "흑임자": {
+    "spelling_evidence": {"source": "c002_source_spelling", "example": "검정깨(흑임자)"},
+    "related_search_names": ["볶음흑임자", "볶은흑임자", "볶음통흑임자"]
+  },
+  "이스트": {
+    "spelling_evidence": {"source": "c002_source_spelling", "example": "이스트(팽창제)"},
+    "related_search_names": ["인스턴트이스트", "냉동이스트", "분말이스트"]
+  },
+  "바닐라추출물": {
+    "spelling_evidence": {"source": "food_labeling_example", "example": "천연향료(바닐라추출물), 제2025-60호"},
+    "related_search_names": ["천연바닐라추출물", "천연착향료바닐라추출물"]
+  }
+}

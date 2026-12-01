@@ -15,8 +15,8 @@ class OCRBlock(BaseModel):
 class OCRResult(BaseModel):
     fullText: str = Field(..., description="줄바꿈으로 합쳐진 전체 인식 텍스트")
     avgConfidence: float = Field(..., ge=0.0, le=1.0, description="전체 평균 신뢰도")
-    imageWidth: int = Field(default=0, description="전처리된 이미지 가로 크기(px)")
-    imageHeight: int = Field(default=0, description="전처리된 이미지 세로 크기(px)")
+    imageWidth: int = Field(default=0, description="EXIF 방향을 반영한 원본 이미지 가로 크기(px)")
+    imageHeight: int = Field(default=0, description="EXIF 방향을 반영한 원본 이미지 세로 크기(px)")
     blocks: list[OCRBlock] = Field(default_factory=list, description="줄/블록 단위 인식 리스트")
 
 
