@@ -86,9 +86,38 @@ body {
 }
 
 .badge {
+  display: inline-block;
   padding: 4px 10px;
   border-radius: 6px;
   background: #eaeef2;
+  font-size: 0.9em;
+  font-weight: 700;
+}
+
+.badge-danger {
+  background: #ffebe9;
+  color: #cf222e;
+}
+
+.badge-caution {
+  background: #fff8c5;
+  color: #9a6700;
+}
+
+.badge-safe {
+  background: #dafbe1;
+  color: #1a7f37;
+}
+
+.badge-uncertain {
+  background: #eaeef2;
+  color: #57606a;
+}
+
+.confidence-text {
+  font-size: 0.8em;
+  font-weight: 500;
+  color: #57606a;
 }
 
 .verdict-danger {
@@ -101,6 +130,48 @@ body {
 
 .verdict-safe {
   border: 2px solid #1a7f37;
+}
+
+.verdict-uncertain {
+  border: 2px solid #6e7781;
+}
+
+.verdict-guide {
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin: 12px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.verdict-guide p {
+  margin: 0;
+}
+
+.verdict-guide-danger {
+  background: #ffebe9;
+  color: #82071e;
+}
+
+.verdict-guide-caution {
+  background: #fff8c5;
+  color: #633c01;
+}
+
+.verdict-guide-safe {
+  background: #dafbe1;
+  color: #116329;
+}
+
+.verdict-guide-uncertain {
+  background: #f6f8fa;
+  color: #24292f;
+  border: 1px dashed #6e7781;
+}
+
+.retake-tip {
+  margin-top: 6px !important;
+  font-weight: 600;
 }
 
 .danger-item {
