@@ -83,6 +83,40 @@ export default function ResultCard({ result, previewUrl }) {
         </div>
       )}
 
+      {result.crossCheck && (
+        <div
+          className={`crosscheck-box ${
+            !result.crossCheck.used
+              ? "crosscheck-unused"
+              : result.crossCheck.agrees === false
+              ? "crosscheck-mismatch"
+              : "crosscheck-agree"
+          }`}
+        >
+          {result.crossCheck.used ? (
+            <>
+              <p className="crosscheck-title">
+                {result.crossCheck.agrees === false
+                  ? `⚠️ ${result.crossCheck.provider || "공식 DB"} 데이터와 사진 인식 결과에 차이가 있습니다.`
+                  : result.crossCheck.agrees === true
+                  ? `✅ ${result.crossCheck.provider || "공식 DB"} 공식 데이터와 교차 확인 완료 (일치)`
+                  : `ℹ️ ${result.crossCheck.provider || "공식 DB"} 공식 데이터를 함께 조회했습니다.`}
+              </p>
+              <p className="crosscheck-allergens">
+                공식 등록 알레르기:{" "}
+                {result.crossCheck.officialAllergens?.length > 0
+                  ? result.crossCheck.officialAllergens.join(", ")
+                  : "없음"}
+              </p>
+            </>
+          ) : (
+            <p className="crosscheck-title">
+              ℹ️ 바코드 교차 확인 미사용 (사진 OCR 단독 분석)
+            </p>
+          )}
+        </div>
+      )}
+
       <details>
         <summary>추출된 OCR 원문 보기</summary>
         <pre className="ocr-pre">{result.ocrText}</pre>
