@@ -88,6 +88,24 @@ uvicorn app.main:app --reload --port 8000
 ```
 - 서버 실행 후 Swagger UI 문서: `http://localhost:8000/docs`
 
+#### 1-1) 알레르기 사전 점검 스크립트 (팀원 2)
+`backend/.env`에 `HACCP_SERVICE_KEY`(공공데이터포털 Decoding 키)를 넣은 뒤, `backend` 폴더에서 실행합니다.
+```bash
+py scripts/fetch_haccp.py --pages 3    # HACCP 제품 300개 원재료·알레르기 받기 → scripts/data/
+py scripts/check_dictionary.py         # 사전이 모르는 원재료 목록
+py scripts/compare_answer.py           # HACCP 공식 알레르기 정보와 비교 (정확도)
+```
+- 매칭 규칙은 `backend/app/analysis/allergen_dict.py` 한 곳에 있고, 서버(`matcher.py`)와 스크립트가 같이 씁니다.
+
+**HACCP 바코드·제품명 조회 준비 (서버 실행 전 1회)**
+```bash
+py scripts/build_haccp_cache.py        # HACCP 전체 제품(약 1.4만 개)을 로컬 DB에 저장 (약 150회 호출)
+py -m pytest tests/test_analysis.py    # 분석 모듈 테스트
+```
+- HACCP API는 바코드 검색이 없어서 전체 데이터를 `allergy_scan.db`의 `haccp_products` 테이블에 저장해 두고 찾습니다.
+- 조회 순서: 바코드 → 24시간 캐시 → 로컬 HACCP → Open Food Facts / 제품명 → 로컬 HACCP(유사도) → HACCP API 실시간 검색
+- 동의어 추가·제외는 `backend/app/analysis/allergens_ko.json`의 `allergens` / `excludes`를 수정합니다.
+
 #### 2) Frontend (React + Vite)
 ```bash
 cd frontend
