@@ -15,7 +15,7 @@ import sys
 import time
 
 from _common import get_haccp_key
-from fetch_haccp import call_api_raw
+from fetch_haccp import HaccpApiError, call_api_raw
 from app.analysis.external_api import haccp_item_to_product, save_haccp_products
 from app.db.database import init_db
 
@@ -33,8 +33,19 @@ def main():
 
     page, saved, total_pages = args.start, 0, None
     with_barcode = 0
+    failed = []
     while True:
-        items, total = call_api_raw(key, page_no=page, rows=100)
+        try:
+            items, total = call_api_raw(key, page_no=page, rows=100)
+        except HaccpApiError as e:
+            if total_pages is None:
+                sys.exit(f"[오류] {e}\n잠시 뒤 다시 실행해 주세요.")
+            print(f"  [건너뜀] {e.args[0].splitlines()[0]}", flush=True)
+            failed.append(page)
+            if page >= total_pages:
+                break
+            page += 1
+            continue
         if total_pages is None:
             total_pages = (total + 99) // 100
             if args.pages:
@@ -50,6 +61,11 @@ def main():
         time.sleep(0.2)  # 초당 호출 한도 보호
 
     print(f"\n완료: {saved}개 저장, 그중 바코드가 있는 제품 {with_barcode}개")
+    if failed:
+        print(f"\n[참고] 서버 문제로 못 받은 페이지: {failed}")
+        print("나중에 이 페이지만 다시 받으려면:")
+        for p in failed:
+            print(f"    py scripts/build_haccp_cache.py --start {p} --pages 1")
     print("이제 서버에서 바코드/제품명 조회가 로컬 DB로 동작합니다.")
 
 

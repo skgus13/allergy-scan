@@ -105,8 +105,10 @@ def match_token(token: str, dictionary: dict | None = None) -> list[Match]:
             for syn in synonyms:
                 if token in syn or syn in token or token in ex_words:
                     continue
-                # 앞 2글자가 같을 때만 보정 ('탈지분우'→'탈지분유' O, '차추출물'→'게추출물' X)
-                if len(syn) >= FUZZY_MIN_LEN and abs(len(token) - len(syn)) <= 1 and token[:2] == syn[:2]:
+                # 앞부분이 같을 때만 보정: 4글자는 앞 3글자, 5글자 이상은 앞 2글자
+                # ('탈지분우'→'탈지분유' O, '차추출물'→'게추출물' X, '혼합미분'→'혼합분유' X)
+                prefix = 3 if len(syn) == 4 else 2
+                if len(syn) >= FUZZY_MIN_LEN and abs(len(token) - len(syn)) <= 1 and token[:prefix] == syn[:prefix]:
                     score = fuzz.ratio(token, syn)
                     if score >= FUZZY_THRESHOLD and (best is None or score > best.similarity):
                         best = Match(allergen, token, syn, round(score, 1))
@@ -137,7 +139,7 @@ def parse_official_allergens(text: str, dictionary: dict | None = None) -> tuple
     """
     inside, outside = set(), set()
     for token in split_tokens(text or ""):
-        if token in ("없음", "알수없음", "해당없음"):
+        if token in ("없음", "알수없음", "해당없음", "해당사항없음", "무"):
             continue
         hits = match_token(token, dictionary)
         if hits:
