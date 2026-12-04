@@ -105,7 +105,8 @@ def match_token(token: str, dictionary: dict | None = None) -> list[Match]:
             for syn in synonyms:
                 if token in syn or syn in token or token in ex_words:
                     continue
-                if len(syn) >= FUZZY_MIN_LEN and abs(len(token) - len(syn)) <= 1:
+                # 앞 2글자가 같을 때만 보정 ('탈지분우'→'탈지분유' O, '차추출물'→'게추출물' X)
+                if len(syn) >= FUZZY_MIN_LEN and abs(len(token) - len(syn)) <= 1 and token[:2] == syn[:2]:
                     score = fuzz.ratio(token, syn)
                     if score >= FUZZY_THRESHOLD and (best is None or score > best.similarity):
                         best = Match(allergen, token, syn, round(score, 1))

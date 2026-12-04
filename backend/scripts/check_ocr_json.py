@@ -51,7 +51,7 @@ def run_one(path: Path, user: list[str]) -> str:
         mark = "★" if allergen in standardize_user_allergens(user) else " "
         lines.append(f"   {mark} {allergen:<10} ← '{matched}' ({source})")
     if cautions:
-        lines.append(f"   ⚠ 혼입 문구: {cautions[0][:60]}")
+        lines.append(f"   ⚠ 혼입 문구: {' '.join(cautions[0].split())[:70]}")
     lines.append(f"   원재료 {len(ingredients)}개: {', '.join(ingredients[:12])}{' …' if len(ingredients) > 12 else ''}")
     return "\n".join(lines)
 
