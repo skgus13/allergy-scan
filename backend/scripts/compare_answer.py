@@ -22,6 +22,7 @@ def main():
     products = json.loads(src.read_text(encoding="utf-8"))
 
     compared = exact = no_answer = 0
+    tp = fn = fp = 0  # 맞게 찾음 / 놓침 / 추가 검출 (알레르기 항목 단위)
     missed_count, extra_count, outside_count = Counter(), Counter(), Counter()
     missed_lines, extra_lines = [], []
 
@@ -29,7 +30,7 @@ def main():
         raw, answer = p.get("원재료", ""), p.get("알레르기", "")
         if not raw:
             continue
-        if not answer:
+        if not answer or "".join(answer.split()) in ("알수없음", "확인불가"):
             no_answer += 1
             continue
 
@@ -40,6 +41,9 @@ def main():
 
         missed = truth - mine   # 정답엔 있는데 못 찾음 → 동의어 추가 필요
         extra = mine - truth    # 찾았는데 정답엔 없음 → 오검출 또는 HACCP 누락
+        tp += len(truth & mine)
+        fn += len(missed)
+        fp += len(extra)
         if not missed and not extra:
             exact += 1
         for m in sorted(missed):
@@ -53,7 +57,13 @@ def main():
     summary = [
         "===== 비교 요약 =====",
         f"비교한 제품: {compared}개 (알레르기 정보가 비어 있어 제외: {no_answer}개)",
-        f"완전 일치: {exact}개 ({pct})",
+        f"완전 일치: {exact}개 ({pct})  ← 제품의 모든 알레르기가 정확히 같은 비율 (가장 엄격한 기준)",
+        "",
+        "■ 알레르기 항목 단위 정확도",
+        f"   찾아낸 비율(재현율): {tp}/{tp + fn} = {tp / max(tp + fn, 1) * 100:.1f}%  ← HACCP 표시 알레르기 중 원재료에서 찾은 비율",
+        f"   맞힌 비율(정밀도): {tp}/{tp + fp} = {tp / max(tp + fp, 1) * 100:.1f}%  ← 내가 찾은 것 중 HACCP 표시와 같은 비율",
+        "   ※ 놓친 항목 대부분은 원재료에 '마가린', '양념', '과자'처럼 속재료가 안 적힌 경우라 원재료만으로는 알 수 없어요.",
+        "   ※ 추가 검출 중에는 원재료에 실제로 있는데 HACCP 표시에 빠진 경우(예: 김부각의 새우)도 있어요.",
         "",
         "■ 놓친 항목 (정답에 있는데 못 찾음) → 동의어 추가 필요",
         *[f"   {k}: {v}건" for k, v in missed_count.most_common()],

@@ -15,6 +15,7 @@
 import argparse
 import json
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -40,22 +41,50 @@ def call_api(service_key, page_no=1, rows=100, product_name=None):
     return call_api_raw(service_key, page_no, rows, product_name)
 
 
+class HaccpApiError(Exception):
+    """재시도해도 실패한 HACCP API 호출"""
+
+
+# 서버가 잠깐 바쁠 때 나는 오류 → 기다렸다가 다시 시도
+_TEMPORARY = ("SERVICETIMEOUT", "서비스 연결실패", "HTTP_ERROR", "DB_ERROR", "LIMITED_NUMBER")
+RETRY_WAITS = (3, 8, 15, 30)  # 초
+
+
+def _request_once(url):
+    """1번 호출 → (텍스트, 일시적 오류 여부, 오류 설명)"""
+    try:
+        with urllib.request.urlopen(url, timeout=40) as resp:
+            text = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "ignore")[:300]
+        temporary = e.code >= 500 or any(k in body for k in _TEMPORARY)
+        hint = "서버가 잠깐 응답하지 않음" if temporary else "인증키나 요청주소를 확인하세요"
+        return None, temporary, f"HTTP {e.code} - {hint}\n{body}"
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        return None, True, f"연결 문제: {getattr(e, 'reason', e)}"
+    if not text.strip().startswith("{"):
+        temporary = any(k in text for k in _TEMPORARY)
+        return None, temporary, "JSON이 아닌 응답:\n" + text[:500]
+    return text, False, ""
+
+
 def call_api_raw(service_key, page_no=1, rows=100, product_name=None):
-    """HACCP API 1페이지 호출 → (원본 item 목록, 전체 건수)"""
+    """HACCP API 1페이지 호출 → (원본 item 목록, 전체 건수). 일시적 오류는 자동으로 다시 시도."""
     params = {"serviceKey": service_key, "returnType": "json", "pageNo": page_no, "numOfRows": rows}
     if product_name:
         params["prdlstNm"] = product_name
     url = BASE_URL + "?" + urllib.parse.urlencode(params)
-    try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            text = resp.read().decode("utf-8")
-    except urllib.error.HTTPError as e:
-        sys.exit(f"[오류] HTTP {e.code} - 인증키나 요청주소를 확인하세요.\n{e.read().decode('utf-8', 'ignore')[:300]}")
-    except urllib.error.URLError as e:
-        sys.exit(f"[오류] 인터넷 연결 또는 주소 문제: {e.reason}")
 
-    if not text.strip().startswith("{"):
-        sys.exit("[오류] JSON이 아닌 응답이 왔어요. 아래 메시지를 확인하세요:\n" + text[:500])
+    text, error = None, ""
+    for attempt, wait in enumerate((0,) + RETRY_WAITS):
+        if wait:
+            print(f"    서버 응답 지연 → {wait}초 뒤 다시 시도 ({attempt}/{len(RETRY_WAITS)})", flush=True)
+            time.sleep(wait)
+        text, temporary, error = _request_once(url)
+        if text is not None or not temporary:
+            break
+    if text is None:
+        raise HaccpApiError(f"{page_no}페이지 실패: {error}")
 
     data = json.loads(text)
     body = data.get("body", data.get("response", {}).get("body", {}))
@@ -88,7 +117,13 @@ def main():
 
     results = []
     for page in range(1, args.pages + 1):
-        products, total = call_api(key, page_no=page, product_name=args.name)
+        try:
+            products, total = call_api(key, page_no=page, product_name=args.name)
+        except HaccpApiError as e:
+            if results:
+                print(f"[경고] {e}\n받은 {len(results)}개까지만 저장할게요.")
+                break
+            sys.exit(f"[오류] {e}\n잠시 뒤 다시 실행해 주세요.")
         print(f"{page}페이지: {len(products)}개 받음 (전체 {total}개)")
         results.extend(clean(p) for p in products)
         if not products or page * 100 >= total:
