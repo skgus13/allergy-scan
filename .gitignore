@@ -52,3 +52,6 @@ pnpm-debug.log*
 *.swo
 .DS_Store
 Thumbs.db
+
+# 분석 점검 스크립트가 받은 데이터 (팀원 2)
+backend/scripts/data/
