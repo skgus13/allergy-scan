@@ -104,6 +104,11 @@ py -m pytest tests/test_analysis.py    # 분석 모듈 테스트
 ```
 - HACCP API는 바코드 검색이 없어서 전체 데이터를 `allergy_scan.db`의 `haccp_products` 테이블에 저장해 두고 찾습니다.
 - 조회 순서: 바코드 → 24시간 캐시 → 로컬 HACCP → Open Food Facts / 제품명 → 로컬 HACCP(유사도) → HACCP API 실시간 검색
+
+**OCR 결과와 연결 (`app/analysis/ocr_bridge.py`)**
+- ① 기본 방식(`extract_ocr_data`) 결과는 `matcher.analyze_allergens`가 그대로 판정합니다.
+- ② 정밀 방식은 `build_analysis_response()` 결과를 `complete_analysis_response(response, 사용자_알레르기)`에 넣으면 `detected`·`verdict`·`crossCheck`가 채워집니다. 알레르기 이름은 19개 표준 이름으로 통일됩니다(계란·난류 → 알류(가금류)).
+- 팀원 1이 준 OCR JSON 한 번에 확인: `py scripts/check_ocr_json.py ocr_output --user 우유 계란`
 - 동의어 추가·제외는 `backend/app/analysis/allergens_ko.json`의 `allergens` / `excludes`를 수정합니다.
 
 #### 2) Frontend (React + Vite)

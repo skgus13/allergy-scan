@@ -135,3 +135,66 @@ def test_barcode_falls_back_to_openfoodfacts(monkeypatch):
     monkeypatch.setattr(ext, "fetch_openfoodfacts", fake_off)
     p = asyncio.run(ext.fetch_product_by_barcode("0000000000001"))
     assert p["provider"] == "OpenFoodFacts"
+
+
+# ── OCR 연결 (ocr_bridge) ─────────────────────
+from app.analysis.ocr_bridge import complete_analysis_response, ocr_json_to_result, to_standard_name
+
+
+def _ocr_response(**overrides):
+    """팀원 1의 build_analysis_response() 결과 모양 (verdict는 기본 UNCERTAIN)"""
+    base = {
+        "requestId": "abc",
+        "ocrText": "원재료명: 밀가루, 전란액, 설탕\n\n계란, 우유 함유\n\n이 제품은 땅콩을 사용한 제품과 같은 제조시설에서 제조하고 있습니다.",
+        "ingredients": ["밀가루", "전란액", "설탕"],
+        "detected": [
+            {"allergen": "계란", "matchedText": "계란, 우유 함유", "source": "label_notice", "userAllergic": False},
+            {"allergen": "우유", "matchedText": "계란, 우유 함유", "source": "label_notice", "userAllergic": False},
+        ],
+        "verdict": "UNCERTAIN",
+        "crossCheck": {"used": False, "provider": None, "agrees": None},
+        "confidence": 0.93,
+    }
+    return {**base, **overrides}
+
+
+def test_to_standard_name():
+    assert to_standard_name("계란") == "알류(가금류)"
+    assert to_standard_name("난류") == "알류(가금류)"
+    assert to_standard_name("조개류") == "조개류"
+    assert to_standard_name("아몬드") is None
+
+
+def test_bridge_fills_detected_without_duplicates():
+    r = complete_analysis_response(_ocr_response(), ["달걀"])
+    names = [d["allergen"] for d in r["detected"]]
+    assert sorted(names) == sorted(["밀", "알류(가금류)", "우유"])  # '계란'과 '알류(가금류)'가 하나로
+    egg = next(d for d in r["detected"] if d["allergen"] == "알류(가금류)")
+    assert egg["source"] == "ocr" and egg["userAllergic"] is True
+    assert r["verdict"] == "DANGER"
+
+
+def test_bridge_caution_safe_uncertain():
+    assert complete_analysis_response(_ocr_response(), ["땅콩"])["verdict"] == "CAUTION"
+    assert complete_analysis_response(_ocr_response(), ["새우"])["verdict"] == "SAFE"
+    assert complete_analysis_response(_ocr_response(confidence=0.4), ["새우"])["verdict"] == "UNCERTAIN"
+    assert complete_analysis_response(_ocr_response(ingredients=[], detected=[]), ["새우"])["verdict"] == "UNCERTAIN"
+
+
+def test_bridge_cross_check_with_haccp_product():
+    product = {"provider": "HACCP", "officialAllergens": ["밀", "우유", "대두"]}
+    r = complete_analysis_response(_ocr_response(), ["대두"], official_product=product)
+    assert r["crossCheck"] == {"used": True, "provider": "HACCP", "agrees": False}
+    soy = next(d for d in r["detected"] if d["allergen"] == "대두")
+    assert soy["source"] == "barcode_api" and r["verdict"] == "DANGER"
+
+
+def test_ocr_cli_json_to_matcher():
+    raw = {
+        "text": "원재료명: 쌀가루, 탈지분유, 설탕",
+        "items": [{"text": "원재료명: 쌀가루, 탈지분유, 설탕", "bbox": [1, 2, 300, 20],
+                   "polygon": [[1, 2], [300, 2], [300, 20], [1, 20]], "confidence": 0.95}],
+        "image_width": 800, "image_height": 600,
+    }
+    result = analyze_allergens(ocr_json_to_result(raw), ["우유"])
+    assert result.verdict == "DANGER" and result.imageWidth == 800
