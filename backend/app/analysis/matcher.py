@@ -1,32 +1,54 @@
 """
-[팀원 2] 알레르기 분석 및 RapidFuzz 유사도 매칭 모듈
-- OCR 후처리 및 개별 원재료 분리
-- 19종 알레르기 사전 및 동의어 매칭 (정확 매칭 + RapidFuzz 오탈자 보정)
-- 4단계 판정 도출: DANGER / CAUTION / SAFE / UNCERTAIN
-"""
-import json
-import re
-import uuid
-from pathlib import Path
-from typing import Optional
-from rapidfuzz import fuzz, process
+[팀원 2] 알레르기 분석 모듈 (서버용)
+- OCR 결과(줄 단위) → 원재료 단어 분리 → 사전 매칭(정확 + RapidFuzz 오인식 보정)
+- '○○ 함유' 표시란, '같은 제조시설' 혼입 문구 구분
+- 4단계 판정: DANGER / CAUTION / SAFE / UNCERTAIN
 
+실제 매칭 규칙은 allergen_dict.py 에 있습니다 (점검 스크립트와 공유).
+"""
+import uuid
+from typing import Optional
+
+from app.analysis.allergen_dict import (
+    detect_in_text,
+    extract_ingredient_section,
+    is_caution_line,
+    load_dictionary,
+    split_tokens,
+)
 from app.config import settings
 from app.schemas import AnalyzeResponse, CrossCheckInfo, DetectedAllergen, OCRResult
 
-DICT_PATH = Path(__file__).parent / "allergens_ko.json"
+# "원재료명" 글자를 못 찾았고, 원재료 단어도 이보다 적게 추출되면 '원재료를 제대로 못 읽었다'고 보고 UNCERTAIN
+MIN_INGREDIENT_COUNT = 5
 
 
 def load_allergen_dictionary() -> dict:
-    with open(DICT_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+    """GET /api/v1/allergens 응답용 (팀원 3 라우터에서 사용)"""
+    return load_dictionary()
 
 
 def parse_ingredients(full_text: str) -> list[str]:
-    """OCR 전체 텍스트에서 쉼표·괄호 기준으로 개별 원재료 목록을 추출합니다."""
-    cleaned = re.sub(r"[\r\n]+", " ", full_text)
-    tokens = re.split(r"[,，·/()\[\]:：]+", cleaned)
-    return [t.strip() for t in tokens if len(t.strip()) >= 2]
+    """'원재료명' 구간에서 개별 원재료 목록을 추출합니다. 구간을 못 찾으면 전체 텍스트 사용."""
+    section = extract_ingredient_section(full_text) or full_text
+    return [t for t in split_tokens(section) if len(t) >= 1]
+
+
+def _normalize_user_allergens(user_allergens: list[str], dictionary: dict) -> set[str]:
+    """사용자가 '계란', '조개' 처럼 입력해도 표준 항목명(알류(가금류), 조개류)으로 맞춰줍니다."""
+    standard = set(dictionary["allergens"].keys())
+    result = set()
+    for name in user_allergens or []:
+        name = name.strip()
+        if name in standard:
+            result.add(name)
+            continue
+        hits = detect_in_text(name, dictionary)
+        if hits:
+            result.update(m.allergen for m in hits)
+        else:
+            result.add(name)  # 사전에 없는 기타 알레르기는 그대로 유지
+    return result
 
 
 def analyze_allergens(
@@ -35,86 +57,92 @@ def analyze_allergens(
     barcode: Optional[str] = None,
     cross_check_info: Optional[CrossCheckInfo] = None,
 ) -> AnalyzeResponse:
-    """
-    팀원 1의 OCRResult와 사용자 알레르기 설정을 받아 최종 AnalyzeResponse를 반환합니다.
-    """
-    data = load_allergen_dictionary()
-    allergen_map: dict[str, list[str]] = data.get("allergens", {})
-    caution_keywords: list[str] = data.get("cautionKeywords", [])
+    """팀원 1의 OCRResult와 사용자 알레르기 설정을 받아 최종 AnalyzeResponse를 반환합니다."""
+    d = load_dictionary()
+    user_set = _normalize_user_allergens(user_allergens, d)
 
-    user_set = set(user_allergens or [])
-    detected: list[DetectedAllergen] = []
+    detected: dict[str, DetectedAllergen] = {}
     caution_notices: list[str] = []
+    caution_allergens: set[str] = set()
 
-    # 1. 줄(Block) 단위 검사로 좌표(bbox)와 출처(원재료 vs 함유표시 vs 교차오염) 분류
+    # 1. 줄(Block) 단위로 검사해서 좌표(bbox)와 출처를 함께 기록
     for block in ocr_result.blocks:
         line = block.text
-        is_caution_line = any(kw in line for kw in caution_keywords)
-        if is_caution_line:
+        if is_caution_line(line, d):
+            # '같은 제조시설' 문구 → 직접 함유가 아니라 혼입 가능
             caution_notices.append(line)
+            caution_allergens.update(m.allergen for m in detect_in_text(line, d))
             continue
 
-        is_notice_line = "함유" in line
-        source_type = "label_notice" if is_notice_line else "ocr"
+        source = "label_notice" if "함유" in line else "ocr"
+        for m in detect_in_text(line, d):
+            prev = detected.get(m.allergen)
+            # 같은 항목이 여러 번 나오면: 정확 매칭 > 보정 매칭, 함유표시란 > 원재료
+            better = prev is None or m.similarity > prev.similarity or (
+                m.similarity == prev.similarity and source == "label_notice" and prev.source == "ocr"
+            )
+            if better:
+                detected[m.allergen] = DetectedAllergen(
+                    allergen=m.allergen,
+                    matchedText=m.matched_text,
+                    source=source,
+                    userAllergic=m.allergen in user_set,
+                    similarity=m.similarity,
+                    bbox=block.bbox,
+                )
 
-        for std_allergen, synonyms in allergen_map.items():
-            for syn in synonyms:
-                if syn in line:
-                    detected.append(
-                        DetectedAllergen(
-                            allergen=std_allergen,
-                            matchedText=syn,
-                            source=source_type,
-                            userAllergic=(std_allergen in user_set),
-                            similarity=100.0,
-                            bbox=block.bbox,
-                        )
-                    )
-                    break
-                else:
-                    # TODO [팀원 2 - 2주차]: RapidFuzz partial_ratio를 활용한 OCR 오인식 보정 정교화
-                    score = fuzz.partial_ratio(syn, line)
-                    if len(syn) >= 3 and score >= 88.0:
-                        detected.append(
-                            DetectedAllergen(
-                                allergen=std_allergen,
-                                matchedText=syn,
-                                source=source_type,
-                                userAllergic=(std_allergen in user_set),
-                                similarity=round(score, 1),
-                                bbox=block.bbox,
-                            )
-                        )
-                        break
+    # 1-2. 줄바꿈으로 단어가 끊긴 경우('탈지분' / '유') 대비: 원재료 구간을 이어 붙여 한 번 더 검사
+    lines = [b.text for b in ocr_result.blocks]
+    section = extract_ingredient_section(lines, d)
+    start_bbox = next((b.bbox for b in ocr_result.blocks if "원재료" in b.text.replace(" ", "")), None)
+    for m in detect_in_text(section, d):
+        if m.allergen not in detected:
+            detected[m.allergen] = DetectedAllergen(
+                allergen=m.allergen,
+                matchedText=m.matched_text,
+                source="ocr",
+                userAllergic=m.allergen in user_set,
+                similarity=m.similarity,
+                bbox=start_bbox,
+            )
 
-    # 중복 알레르기 제거 (사용자 알레르기 여부 및 첫 bbox 유지)
-    unique_detected: dict[str, DetectedAllergen] = {}
-    for item in detected:
-        if item.allergen not in unique_detected:
-            unique_detected[item.allergen] = item
-
-    final_detected = list(unique_detected.values())
+    final_detected = list(detected.values())
     ingredients = parse_ingredients(ocr_result.fullText)
+    found_section = bool(section)
 
-    # 2. 4단계 판정 로직 (DANGER / CAUTION / SAFE / UNCERTAIN)
-    has_user_danger = any(d.userAllergic for d in final_detected)
+    # 2. 공식 데이터(HACCP 등)에만 있는 알레르기도 반영 (OCR이 놓친 성분 보완)
+    if cross_check_info and cross_check_info.used:
+        # 공식 정보의 알레르기를 OCR이 모두 찾았으면 일치(agrees=True)
+        ocr_found = set(detected.keys())
+        official = {n for n in cross_check_info.officialAllergens if n in d["allergens"]}
+        cross_check_info = cross_check_info.model_copy(update={"agrees": official <= ocr_found})
+        for name in cross_check_info.officialAllergens:
+            if name in d["allergens"] and name not in detected:
+                final_detected.append(
+                    DetectedAllergen(
+                        allergen=name,
+                        matchedText=name,
+                        source="barcode_api",
+                        userAllergic=name in user_set,
+                        similarity=100.0,
+                        bbox=None,
+                    )
+                )
 
-    has_user_caution = False
-    for notice in caution_notices:
-        for user_alg in user_set:
-            synonyms = allergen_map.get(user_alg, [user_alg])
-            if any(syn in notice for syn in synonyms):
-                has_user_caution = True
-                break
+    # 3. 4단계 판정
+    has_user_danger = any(x.userAllergic for x in final_detected)
+    has_user_caution = bool(caution_allergens & user_set)
+    low_confidence = ocr_result.avgConfidence < settings.ocr_confidence_threshold
+    too_little_text = not found_section and len(ingredients) < MIN_INGREDIENT_COUNT
 
     if has_user_danger:
-        verdict = "DANGER"
+        verdict = "DANGER"          # 섭취 주의: 사용자 알레르기 성분 직접 포함
     elif has_user_caution:
-        verdict = "CAUTION"
-    elif ocr_result.avgConfidence < settings.ocr_confidence_threshold or not ocr_result.fullText.strip():
-        verdict = "UNCERTAIN"
+        verdict = "CAUTION"         # 혼입 가능: 같은 제조시설 문구에 사용자 알레르기 포함
+    elif low_confidence or too_little_text or not ocr_result.fullText.strip():
+        verdict = "UNCERTAIN"       # 확인 필요: 글자를 제대로 못 읽음 → 재촬영 안내
     else:
-        verdict = "SAFE"
+        verdict = "SAFE"            # 안전: 사용자 알레르기 성분 없음
 
     return AnalyzeResponse(
         requestId=f"req_{uuid.uuid4().hex[:8]}",
