@@ -1,6 +1,6 @@
-# 개발 및 배포 트러블슈팅 기록 (Troubleshooting)
+# 개발 트러블슈팅 기록 (Troubleshooting)
 
-프로젝트 개발·통합·배포 과정에서 발생한 주요 문제와 원인 분석, 해결 방법을 기록합니다.
+프로젝트 개발 및 통합 과정에서 발생한 주요 기술 문제와 원인 분석, 해결 방법을 기록합니다.
 
 ---
 
@@ -29,20 +29,3 @@
 - **해결 방법**:
   1. 공공데이터포털 HACCP 제품 데이터를 수집(`scripts/fetch_haccp.py`)하고 공식 알레르기 표시와 비교 검증(`scripts/compare_answer.py`)
   2. `backend/app/analysis/allergens_ko.json`에 동의어 및 제외어(`excludes`)를 보강하고 `allergen_dict.py`로 매칭 규칙을 일원화하여 정밀도 **96.3%** 달성 (PR #9)
-
----
-
-## 4. `cloudflared` 외부 HTTPS 터널 연결 시 DNS 타임아웃
-- **오류 발생**: 로컬 백엔드를 외부에 공개하기 위해 `cloudflared tunnel --url http://localhost:8000` 실행 시 `lookup region1.v2.argotunnel.com: i/o timeout` 오류 발생
-- **원인 분석**: 기본 QUIC(UDP) 프로토콜 및 IPv6/SRV 조회가 일부 Wi-Fi 공유기·방화벽 환경에서 차단 또는 타임아웃됨
-- **해결 방법**: HTTP/2(TCP)와 IPv4를 강제하는 옵션으로 실행하여 서울(`icn01`) 엣지 서버에 정상 연결 확인
-  ```powershell
-  cloudflared tunnel --protocol http2 --edge-ip-version 4 --url http://localhost:8000
-  ```
-
----
-
-## 5. GitHub 다중 계정 자격 증명 충돌 (`403 Permission denied`)
-- **오류 발생**: 공용/이전 계정이 Windows Git Credential Manager에 캐시되어 있어 새 저장소(`skgus13/allergy-scan`) 푸시 시 `403` 권한 오류 발생
-- **원인 분석**: HTTPS 기본 인증이 기존에 저장된 단일 호스트(`github.com`) 토큰을 우선 사용함
-- **해결 방법**: Ed25519 SSH 키를 생성해 `skgus13` 계정에 등록하고 원격 주소를 SSH(`git@github.com:skgus13/allergy-scan.git`)로 전환하여 해결
