@@ -29,7 +29,7 @@ python -m app.ocr.auto_ingredients "photo.jpg" --vocabulary "data/c002/ingredien
 
 ## 팀 API 연동
 
-`app.ocr.engine.extract_ocr_data(image_bytes)`는 기존 `OCRResult`로 텍스트, 신뢰도, 원본 좌표를 반환합니다. `/api/v1/analyze`는 이 함수를 호출하고 기존 분석 모듈에서 사용자별 판정과 교차 조회를 처리합니다. 위 `auto_ingredients` 명령은 OCR·사전 정제 결과를 만들며 `verdict` 기본값은 `UNCERTAIN`입니다.
+`app.ocr.engine.extract_ocr_data(image_bytes)`는 기존 `OCRResult`로 텍스트, 신뢰도, 원본 좌표를 반환합니다. `/api/v1/analyze`는 이 함수를 호출하고 기존 분석 모듈에서 사용자별 알레르기 판정을 처리합니다. 위 `auto_ingredients` 명령은 OCR·사전 정제 결과를 만들며 `verdict` 기본값은 `UNCERTAIN`입니다.
 
 사전 정제 결과를 통합할 때는 아래 두 함수를 사용합니다.
 

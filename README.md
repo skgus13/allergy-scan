@@ -8,8 +8,8 @@
 
 ## 문서 바로가기
 - **[한국어 OCR 실행 및 연동](./docs/OCR.md)**
-- 📄 **[API 명세서 (외부 API & 자체 백엔드 API)](./docs/API_SPEC.md)**
-- 🤝 **[1주차 필수 합의: 팀원 간 JSON 데이터 포맷 정의서](./docs/DATA_CONTRACTS.md)**
+- **[API 명세서 (외부 API & 자체 백엔드 API)](./docs/API_SPEC.md)**
+- **[1주차 필수 합의: 팀원 간 JSON 데이터 포맷 정의서](./docs/DATA_CONTRACTS.md)**
 
 ---
 
@@ -21,7 +21,7 @@
 | **Backend** | Python, FastAPI | 사진 업로드, 모듈(OCR/분석) 연결 및 REST API 제공 |
 | **Image & OCR** | OpenCV, PaddleOCR (PP-OCRv5) | 이미지 전처리, 한국어/영어 텍스트 및 좌표(Bounding Box) 추출 |
 | **Analysis** | Python, RapidFuzz | 문자열 유사도 분석, 알레르기 동의어 매칭 |
-| **Database** | SQLite (SQLAlchemy) | 사용자 알레르기 설정 및 검사 기록 저장 |
+| **Database** | SQLite (`sqlite3`) | 사용자 알레르기 설정 및 검사 기록 저장 |
 | **External API** | HACCP 포장지표기정보 API, 식품안전나라 | 품목보고번호·제품명 기반 공식 원재료 및 알레르기 데이터 참고 |
 
 ---
@@ -32,7 +32,7 @@
 allergy-scan/
 ├── docs/
 │   ├── API_SPEC.md              # 외부 API 및 자체 백엔드 API 상세 명세서
-│   └── DATA_CONTRACTS.md        # 팀원 1(OCR) ↔ 팀원 2(분석) ↔ 팀원 3(웹) JSON 데이터 포맷
+│   └── DATA_CONTRACTS.md        # OCR ↔ 분석 ↔ (웹) JSON 데이터 포맷
 ├── sample_images/               # 테스트용 성분표 이미지 보관 폴더 (3~5장 확보용)
 ├── backend/                     # FastAPI 백엔드 및 OCR/분석 모듈
 │   ├── .env.example             # 환경변수 템플릿 (공공데이터 API 키 등)
@@ -42,18 +42,18 @@ allergy-scan/
 │       ├── config.py            # 환경변수 및 설정 로드
 │       ├── schemas.py           # Pydantic 공통 요청/응답 모델
 │       ├── api/
-│       │   └── v1.py            # /api/v1/* 엔드포인트 라우터 (팀원 3)
+│       │   └── v1.py            # /api/v1/* 엔드포인트 라우터 
 │       ├── db/
-│       │   └── database.py      # SQLite 테이블(User, Allergy, History) (팀원 3)
-│       ├── ocr/                 # [팀원 1] 이미지 전처리 & PaddleOCR 모듈
+│       │   └── database.py      # SQLite 테이블(User, Allergy, History)
+│       ├── ocr/                 # 이미지 전처리 & PaddleOCR 모듈
 │       │   ├── preprocessing.py # 사진 전처리와 원본 좌표 복원
 │       │   ├── engine.py        # 팀 API의 OCRResult 연동
 │       │   └── auto_ingredients.py # 원재료 영역 탐색, 재판독 및 사전 검증
-│       └── analysis/            # [팀원 2] 알레르기 분석 & 외부 API 연동 모듈
+│       └── analysis/            # 알레르기 분석 & 외부 API 연동 모듈
 │           ├── allergens_ko.json# 국내 알레르기 의무 표시 19종 및 동의어 사전
 │           ├── matcher.py       # OCR 후처리, 성분 분리, RapidFuzz 유사도 매칭 및 4단계 판정
 │           └── external_api.py  # HACCP 공공데이터 조회
-└── frontend/                    # [팀원 3] React (Vite) 프론트엔드
+└── frontend/                    # React (Vite) 프론트엔드
     ├── package.json
     ├── vite.config.js
     ├── index.html
@@ -64,19 +64,20 @@ allergy-scan/
         └── pages/               # Home(설정), Scan(촬영/업로드), Result(결과), History(기록)
 ```
 
-## Git 브랜치 전략 및 시작 가이드
+## Git 브랜치 
 
 ### 브랜치 구조
-- `main`: 배포 및 최종 통합 브랜치 (직접 Push 지양, PR을 통해 병합)
-- `ocr`: 팀원 1 작업 브랜치 (`backend/app/ocr/` 중심)
-- `analysis`: 팀원 2 작업 브랜치 (`backend/app/analysis/` 중심)
-- `frontend`: 팀원 3 작업 브랜치 (`frontend/` 및 `backend/app/api/`, `db/` 중심)
+- `main`: 배포 및 최종 통합 브랜치 (PR을 통해 병합)
+- `ocr`: `backend/app/ocr/` 중심
+- `analysis`: `backend/app/analysis/` 중심
+- `frontend`:`frontend/` 및 `backend/app/api/`, `db/` 중심
 
 ### 로컬 실행 방법
 
-#### 1) Backend (FastAPI)
+#### 1) Backend (FastAPI, Python 3.12 권장)
 ```bash
 cd backend
+# Windows CPU 환경의 PaddleOCR은 Python 3.12 기준 검증
 python -m venv .venv
 # Windows:
 .venv\Scripts\activate
@@ -109,8 +110,8 @@ py -m pytest tests/test_analysis.py    # 분석 모듈 테스트
 
 **OCR 결과와 연결 (`app/analysis/ocr_bridge.py`)**
 - ① 기본 방식(`extract_ocr_data`) 결과는 `matcher.analyze_allergens`가 그대로 판정합니다.
-- ② 정밀 방식은 `build_analysis_response()` 결과를 `complete_analysis_response(response, 사용자_알레르기)`에 넣으면 `detected`·`verdict`·`crossCheck`가 채워집니다. 알레르기 이름은 19개 표준 이름으로 통일됩니다(계란·난류 → 알류(가금류)).
-- 팀원 1이 준 OCR JSON 한 번에 확인: `py scripts/check_ocr_json.py ocr_output --user 우유 계란`
+- ② 정밀 방식은 `build_analysis_response()` 결과를 `complete_analysis_response(response, 사용자_알레르기)`에 넣으면 `detected`·`verdict`가 채워집니다. 알레르기 이름은 19개 표준 이름으로 통일됩니다(계란·난류 → 알류(가금류)). (CLI/검증 스크립트용)
+- OCR JSON 한 번에 확인: `py scripts/check_ocr_json.py ocr_output --user 우유 계란`
 - 동의어 추가·제외는 `backend/app/analysis/allergens_ko.json`의 `allergens` / `excludes`를 수정합니다.
 
 #### 2) Frontend (React + Vite)
