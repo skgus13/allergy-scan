@@ -224,11 +224,6 @@ body {
   background: rgba(207, 34, 46, 0.18);
 }
 
-.bbox-rect-info {
-  border: 2px solid #d4a72c;
-  background: rgba(212, 167, 44, 0.18);
-}
-
 .bbox-label {
   position: absolute;
   left: -2px;
@@ -244,11 +239,6 @@ body {
 .bbox-label-danger {
   background: #cf222e;
   color: #ffffff;
-}
-
-.bbox-label-info {
-  background: #d4a72c;
-  color: #1f2328;
 }
 
 .bbox-legend {
@@ -275,11 +265,6 @@ body {
 .bbox-swatch-danger {
   background: rgba(207, 34, 46, 0.25);
   border: 2px solid #cf222e;
-}
-
-.bbox-swatch-info {
-  background: rgba(212, 167, 44, 0.25);
-  border: 2px solid #d4a72c;
 }
 
 .disclaimer {

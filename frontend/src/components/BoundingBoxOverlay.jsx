@@ -16,6 +16,7 @@ export default function BoundingBoxOverlay({
   const validBoxes =
     baseWidth > 0 && baseHeight > 0
       ? detected
+          .filter((item) => Boolean(item.userAllergic))
           .map((item, index) => {
             if (!Array.isArray(item.bbox) || item.bbox.length < 4) return null;
             const [rawX1, rawY1, rawX2, rawY2] = item.bbox.map(Number);
@@ -36,7 +37,6 @@ export default function BoundingBoxOverlay({
               key: `${item.allergen}-${index}`,
               allergen: item.allergen,
               matchedText: item.matchedText,
-              userAllergic: Boolean(item.userAllergic),
               style: {
                 left: `${(x1 / baseWidth) * 100}%`,
                 top: `${(y1 / baseHeight) * 100}%`,
@@ -64,21 +64,15 @@ export default function BoundingBoxOverlay({
           className="preview-img"
           onLoad={handleImageLoad}
         />
-        <div className="bbox-layer" aria-label="감지된 알레르기 위치 표시">
+        <div className="bbox-layer" aria-label="감지된 내 알레르기 위치 표시">
           {validBoxes.map((box) => (
             <div
               key={box.key}
-              className={`bbox-rect ${
-                box.userAllergic ? "bbox-rect-danger" : "bbox-rect-info"
-              }`}
+              className="bbox-rect bbox-rect-danger"
               style={box.style}
               title={`${box.allergen} (${box.matchedText})`}
             >
-              <span
-                className={`bbox-label ${
-                  box.userAllergic ? "bbox-label-danger" : "bbox-label-info"
-                }`}
-              >
+              <span className="bbox-label bbox-label-danger">
                 {box.allergen}
               </span>
             </div>
@@ -90,9 +84,6 @@ export default function BoundingBoxOverlay({
         <div className="bbox-legend">
           <span className="bbox-legend-item">
             <i className="bbox-swatch bbox-swatch-danger" />내 알레르기 위험
-          </span>
-          <span className="bbox-legend-item">
-            <i className="bbox-swatch bbox-swatch-info" />기타 감지 성분
           </span>
         </div>
       )}
