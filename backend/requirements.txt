@@ -14,8 +14,9 @@ sqlalchemy>=2.0.30
 rapidfuzz>=3.9.0
 
 # Image Processing & OCR (팀원 1)
-opencv-python>=4.10.0.84
+# Validated with Python 3.12 on Windows (CPU).
+paddlepaddle==3.2.0
+paddleocr==3.5.0
+opencv-contrib-python==4.10.0.84
+Pillow>=10,<13
 numpy>=1.26.4
-# PaddleOCR은 로컬 환경에 맞춰 설치 (CPU 기본):
-# pip install paddlepaddle paddleocr
-paddleocr>=2.8.1

@@ -53,5 +53,8 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 
+# Generated OCR outputs and local C002 vocabulary
+/backend/ocr_output/
+/backend/data/c002/
 # 분석 점검 스크립트가 받은 데이터 (팀원 2)
 backend/scripts/data/

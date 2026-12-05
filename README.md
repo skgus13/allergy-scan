@@ -7,6 +7,7 @@
 ---
 
 ## 문서 바로가기
+- **[한국어 OCR 실행 및 연동](./docs/OCR.md)**
 - 📄 **[API 명세서 (외부 API & 자체 백엔드 API)](./docs/API_SPEC.md)**
 - 🤝 **[1주차 필수 합의: 팀원 간 JSON 데이터 포맷 정의서](./docs/DATA_CONTRACTS.md)**
 
@@ -45,8 +46,9 @@ allergy-scan/
 │       ├── db/
 │       │   └── database.py      # SQLite 테이블(User, Allergy, History, ProductCache) (팀원 3)
 │       ├── ocr/                 # [팀원 1] 이미지 전처리 & PaddleOCR 모듈
-│       │   ├── preprocessor.py  # OpenCV 리사이즈, 그레이스케일, 대비/기울기 보정
-│       │   └── engine.py        # PaddleOCR 싱글톤 로드 및 텍스트/좌표/신뢰도 추출
+│       │   ├── preprocessing.py # 사진 전처리와 원본 좌표 복원
+│       │   ├── engine.py        # 팀 API의 OCRResult 연동
+│       │   └── auto_ingredients.py # 원재료 영역 탐색, 재판독 및 사전 검증
 │       └── analysis/            # [팀원 2] 알레르기 분석 & 외부 API 교차 검증 모듈
 │           ├── allergens_ko.json# 국내 알레르기 의무 표시 19종 및 동의어 사전
 │           ├── matcher.py       # OCR 후처리, 성분 분리, RapidFuzz 유사도 매칭 및 4단계 판정

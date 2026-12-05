@@ -41,7 +41,7 @@
 ### 필드 설명
 - `fullText` (`str`): 줄바꿈(`\n`)으로 합쳐진 전체 인식 텍스트
 - `avgConfidence` (`float`): 전체 블록의 평균 신뢰도 (`0.0` ~ `1.0`). 기준치(예: `0.65`) 미만이면 `UNCERTAIN` 판정에 활용
-- `imageWidth`, `imageHeight` (`int`): 전처리 후 OCR이 수행된 기준 이미지 해상도 (프론트엔드에서 Bounding Box 비율 계산 시 사용)
+- `imageWidth`, `imageHeight` (`int`): EXIF 방향을 반영한 원본 이미지 해상도 (모든 좌표의 기준)
 - `blocks` (`list`): 줄/단어 단위 인식 결과 리스트
   - `text` (`str`): 인식된 문자열
   - `bbox` (`[x_min, y_min, x_max, y_max]`): 사각형 좌표 (정수 픽셀)
