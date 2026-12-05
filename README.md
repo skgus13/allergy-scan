@@ -9,7 +9,7 @@
 ## 문서 바로가기
 - **[한국어 OCR 실행 및 연동](./docs/OCR.md)**
 - **[API 명세서 (외부 API & 자체 백엔드 API)](./docs/API_SPEC.md)**
-- **[1주차 필수 합의: 팀원 간 JSON 데이터 포맷 정의서](./docs/DATA_CONTRACTS.md)**
+- **[팀원 간 JSON 데이터 포맷 정의서](./docs/DATA_CONTRACTS.md)**
 
 ---
 
