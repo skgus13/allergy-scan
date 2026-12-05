@@ -22,7 +22,6 @@ export default function App() {
   const [selectedAllergens, setSelectedAllergens] = useState(["우유", "땅콩"]);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
-  const [barcode, setBarcode] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
@@ -81,7 +80,6 @@ export default function App() {
     try {
       const res = await analyzeImage({
         imageFile,
-        barcode: barcode.trim() || undefined,
         userAllergens: selectedAllergens,
       });
       setResult(res);
@@ -109,11 +107,9 @@ export default function App() {
       />
 
       <ScanPage
-        barcode={barcode}
         loading={loading}
         errorMsg={errorMsg}
         onFileChange={handleFileChange}
-        onBarcodeChange={setBarcode}
         onAnalyze={handleAnalyze}
       />
 

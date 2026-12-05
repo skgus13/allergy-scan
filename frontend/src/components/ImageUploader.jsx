@@ -1,11 +1,9 @@
 import React from "react";
 
 export default function ImageUploader({
-  barcode,
   loading,
   errorMsg,
   onFileChange,
-  onBarcodeChange,
   onSubmit,
 }) {
   return (
@@ -17,13 +15,6 @@ export default function ImageUploader({
           accept="image/*"
           capture="environment"
           onChange={onFileChange}
-        />
-        <input
-          type="text"
-          placeholder="(선택) 바코드 번호 입력 (예: 8801043014809)"
-          value={barcode}
-          onChange={(e) => onBarcodeChange(e.target.value)}
-          className="text-input"
         />
         <button type="submit" className="btn-primary" disabled={loading}>
           {loading ? "OCR 및 알레르기 분석 중..." : "성분표 분석 시작"}

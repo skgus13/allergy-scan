@@ -52,7 +52,7 @@
 
 ## 2. [데이터 포맷 합의 2] 팀원 2 (분석) → 팀원 3 (웹/서버)
 
-팀원 2의 분석 함수(`analyze_allergens(ocr_result, user_allergens, barcode)`)가 반환하고, FastAPI가 React 프론트엔드로 최종 응답하는 JSON 구조입니다.
+팀원 2의 분석 함수(`analyze_allergens(ocr_result, user_allergens)`)가 반환하고, FastAPI가 React 프론트엔드로 최종 응답하는 JSON 구조입니다.
 
 ```json
 {
@@ -91,13 +91,7 @@
   ],
   "cautionNotices": [
     "이 제품은 메밀을 사용한 제품과 같은 제조시설에서 제조하고 있습니다."
-  ],
-  "crossCheck": {
-    "used": true,
-    "provider": "HACCP",
-    "agrees": true,
-    "officialAllergens": ["밀", "우유", "대두", "땅콩"]
-  }
+  ]
 }
 ```
 
@@ -105,6 +99,6 @@
 | 코드 | 한글 의미 | 판정 조건 |
 | :--- | :--- | :--- |
 | `DANGER` | **섭취 주의** | `detected` 중 `userAllergic == true`인 성분이 원재료 또는 함유 표시란에서 1개 이상 발견됨 |
-| `CAUTION` | **혼입 가능** | 직접 함유는 없으나, 교차 오염 문구(“같은 제조시설”, `traces_tags`)에 사용자의 알레르기 성분이 포함됨 |
+| `CAUTION` | **혼입 가능** | 직접 함유는 없으나, 교차 오염 문구(“같은 제조시설”)에 사용자의 알레르기 성분이 포함됨 |
 | `SAFE` | **안전** | OCR 신뢰도가 충분(`>= 0.65`)하며 사용자 알레르기 성분이 발견되지 않음 |
 | `UNCERTAIN` | **확인 필요** | OCR 평균 신뢰도가 낮거나(`avgConfidence < 0.65`) 원재료 텍스트가 거의 추출되지 않아 재촬영이 필요함 |
