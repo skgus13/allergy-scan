@@ -22,10 +22,9 @@ export async function saveMyAllergens(allergens, customAllergens = []) {
   return res.json();
 }
 
-export async function analyzeImage({ imageFile, barcode, userAllergens }) {
+export async function analyzeImage({ imageFile, userAllergens }) {
   const formData = new FormData();
   formData.append("image", imageFile);
-  if (barcode) formData.append("barcode", barcode);
   if (userAllergens && userAllergens.length > 0) {
     formData.append("userAllergens", JSON.stringify(userAllergens));
   }
