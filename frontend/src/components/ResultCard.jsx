@@ -1,12 +1,6 @@
 import React from "react";
 import BoundingBoxOverlay from "./BoundingBoxOverlay";
 
-const SOURCE_LABELS = {
-  ocr: "원재료명",
-  label_notice: "알레르기 표시란",
-  barcode_api: "바코드 공식정보",
-};
-
 const VERDICT_META = {
   DANGER: {
     label: "섭취 주의",
@@ -72,8 +66,7 @@ export default function ResultCard({ result, previewUrl }) {
       <ul className="detected-list">
         {result.detected.map((d, idx) => (
           <li key={idx} className={d.userAllergic ? "danger-item" : ""}>
-            <strong>{d.allergen}</strong> (매칭: &ldquo;{d.matchedText}&rdquo;, 출처:{" "}
-            {SOURCE_LABELS[d.source] || d.source})
+            <strong>{d.allergen}</strong> (매칭: &ldquo;{d.matchedText}&rdquo;, 출처: {d.source})
             {d.userAllergic && <span className="tag-danger">내 알레르기 위험!</span>}
           </li>
         ))}
