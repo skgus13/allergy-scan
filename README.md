@@ -31,8 +31,9 @@
 ```text
 allergy-scan/
 ├── docs/
+│   ├── OCR.md                   # 한국어 OCR 실행 및 연동 가이드
 │   ├── API_SPEC.md              # 외부 API 및 자체 백엔드 API 상세 명세서
-│   └── DATA_CONTRACTS.md        # OCR ↔ 분석 ↔ (웹) JSON 데이터 포맷
+│   └── DATA_CONTRACTS.md        # OCR ↔ 분석 ↔ 웹 JSON 데이터 포맷
 ├── sample_images/               # 테스트용 성분표 이미지 보관 폴더 (3~5장 확보용)
 ├── backend/                     # FastAPI 백엔드 및 OCR/분석 모듈
 │   ├── .env.example             # 환경변수 템플릿 (공공데이터 API 키 등)
@@ -70,7 +71,7 @@ allergy-scan/
 - `main`: 배포 및 최종 통합 브랜치 (PR을 통해 병합)
 - `ocr`: `backend/app/ocr/` 중심
 - `analysis`: `backend/app/analysis/` 중심
-- `frontend`:`frontend/` 및 `backend/app/api/`, `db/` 중심
+- `frontend`: `frontend/` 및 `backend/app/api/`, `db/` 중심
 
 ### 로컬 실행 방법
 
@@ -91,7 +92,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 - 서버 실행 후 Swagger UI 문서: `http://localhost:8000/docs`
 
-#### 1-1) 알레르기 사전 점검 스크립트 (팀원 2)
+#### 1-1) 알레르기 사전 점검 스크립트
 `backend/.env`에 `HACCP_SERVICE_KEY`(공공데이터포털 Decoding 키)를 넣은 뒤, `backend` 폴더에서 실행합니다.
 ```bash
 py scripts/fetch_haccp.py --pages 3    # HACCP 제품 300개 원재료·알레르기 받기 → scripts/data/
