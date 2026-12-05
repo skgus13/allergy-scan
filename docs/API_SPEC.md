@@ -25,10 +25,10 @@ OCR은 자체 서버에서 실행하는 **PaddleOCR**을 쓰고, 정확도가 �
 
 | API | 용도 | 제공처 | 인증 | 무료 한도 / 호출 제한 | 비용 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **PaddleOCR (PP-OCRv5)** | 성분표 사진 → 텍스트 | PaddlePaddle (오픈소스, Apache-2.0) | 없음 (자체 서버에서 실행) | 호출 제한 없음, 서버 CPU/GPU 성능이 한도 | 무료 (서버 비용만 발생) |
-| **Google Cloud Vision** | 성분표 사진 → 텍스트 (대안) | Google Cloud | API Key / 서비스 계정 | 기능별 월 1,000유닛 무료 | 1,001~500만 유닛: 1,000유닛당 $1.50 |
-| **HACCP 제품이미지 및 포장지표기정보** | 제품별 원재료·알레르기 | 한국식품안전관리인증원 (공공데이터포털) | ServiceKey | 개발계정 일 10,000회, 운영계정은 활용사례 등록 시 증설 | 무료 |
-| **식품안전나라 Open API** | 품목보고번호별 원재료 | 식품의약품안전처 | 식품안전나라 인증키 | 기관 정책에 따라 상이 (확인 필요) | 무료 |
+| **PaddleOCR (PP-OCRv5)** | 성분표 사진 → 텍스트 **(구현됨)** | PaddlePaddle (오픈소스, Apache-2.0) | 없음 (자체 서버에서 실행) | 호출 제한 없음, 서버 CPU/GPU 성능이 한도 | 무료 (서버 비용만 발생) |
+| **Google Cloud Vision** | 성분표 사진 → 텍스트 **(대안, 2차 구현 예정)** | Google Cloud | API Key / 서비스 계정 | 기능별 월 1,000유닛 무료 | 1,001~500만 유닛: 1,000유닛당 $1.50 |
+| **HACCP 제품이미지 및 포장지표기정보** | 제품별 원재료·알레르기 **(사전 점검·로컬 DB 스크립트 구현)** | 한국식품안전관리인증원 (공공데이터포털) | ServiceKey | 개발계정 일 10,000회, 운영계정은 활용사례 등록 시 증설 | 무료 |
+| **식품안전나라 Open API** | 품목보고번호별 원재료 **(C002 CSV 오프라인 사전 빌드용)** | 식품의약품안전처 | 식품안전나라 인증키 | 기관 정책에 따라 상이 (확인 필요) | 무료 |
 
 ---
 
@@ -69,7 +69,7 @@ def extract_text(image_path: str) -> tuple[str, float]:
 - 평균 신뢰도가 낮으면 `UNCERTAIN` 판정과 재촬영 안내에 쓴다.
 - 결과 필드 구조는 버전마다 달라질 수 있으니 `save_to_json()` 출력으로 한 번 확인한다.
 
-### 3.2 Google Cloud Vision (대안)
+### 3.2 Google Cloud Vision (2차 구현 대안)
 
 | 항목 | 내용 |
 | :--- | :--- |
@@ -129,8 +129,8 @@ def extract_text(image_path: str) -> tuple[str, float]:
 | `30` | `SERVICE_KEY_IS_NOT_REGISTERED_ERROR` | 인증키 오타·미등록 확인 |
 | `31` | `DEADLINE_HAS_EXPIRED_ERROR` | 인증키 사용 기한 갱신 |
 
-### 4.3 식품안전나라 Open API (보조)
-품목제조보고 원재료 등의 제품정보를 제공한다. 호출 형식은 `http://openapi.foodsafetykorea.go.kr/api/{인증키}/{서비스ID}/json/{시작}/{끝}`이며, 공공데이터포털 안내상 트래픽은 기관 정책에 따라 다르다. 서비스ID와 1회 최대 조회 건수는 식품안전나라에서 직접 확인해야 한다.
+### 4.3 식품안전나라 Open API (보조 · 오프라인 C002 사전용)
+품목제조보고 원재료 등의 제품정보를 제공한다. 현재 서버 실시간 호출은 사용하지 않으며, `backend/scripts/build_ingredient_vocabulary.py`에서 C002 CSV 아카이브를 오프라인 사전 빌드에 사용한다.
 
 ---
 
@@ -142,6 +142,7 @@ def extract_text(image_path: str) -> tuple[str, float]:
 | :---: | :--- | :--- |
 | `POST` | `/api/v1/analyze` | 성분표 사진 업로드 → 알레르기 분석 결과 반환 |
 | `GET` | `/api/v1/allergens` | 지원하는 알레르기 항목·동의어 사전 조회 |
+| `GET` | `/api/v1/users/me/allergens` | 저장된 사용자 본인의 알레르기 목록 조회 |
 | `PUT` | `/api/v1/users/me/allergens` | 사용자 본인의 알레르기 목록 저장 |
 | `GET` | `/api/v1/history` | 이전 검사 내역 목록 조회 |
 
@@ -151,14 +152,18 @@ def extract_text(image_path: str) -> tuple[str, float]:
 
 | 필드 | 타입 | 필수 | 설명 |
 | :--- | :--- | :---: | :--- |
-| `image` | `file (jpg/png)` | 필수 | 성분표 사진, 10MB 이하로 클라이언트에서 리사이즈 |
+| `image` | `file (jpg/png)` | 필수 | 성분표 사진 (서버에서 10MB 이하 검증) |
 | `userAllergens` | `string[]` (JSON 문자열 또는 콤마 구분) | 선택 | 예: `["우유","땅콩"]`, 없으면 저장된 목록 사용 |
 
 - **응답 `200 OK`**:
 ```json
 {
-  "requestId": "a1b2c3",
+  "requestId": "req_a1b2c3d4",
+  "verdict": "DANGER",
+  "confidence": 0.91,
   "ocrText": "원재료명: 밀가루(밀:미국산), 설탕, 전지분유(우유) ... 대두, 땅콩 함유",
+  "imageWidth": 1200,
+  "imageHeight": 900,
   "ingredients": ["밀가루", "설탕", "전지분유", "대두유"],
   "detected": [
     {
@@ -166,6 +171,7 @@ def extract_text(image_path: str) -> tuple[str, float]:
       "matchedText": "밀가루",
       "source": "ocr",
       "userAllergic": false,
+      "similarity": 100.0,
       "bbox": [120, 45, 210, 78]
     },
     {
@@ -173,6 +179,7 @@ def extract_text(image_path: str) -> tuple[str, float]:
       "matchedText": "전지분유(우유)",
       "source": "ocr",
       "userAllergic": true,
+      "similarity": 100.0,
       "bbox": [310, 45, 460, 78]
     },
     {
@@ -180,11 +187,13 @@ def extract_text(image_path: str) -> tuple[str, float]:
       "matchedText": "땅콩 함유",
       "source": "label_notice",
       "userAllergic": true,
+      "similarity": 100.0,
       "bbox": [120, 110, 240, 140]
     }
   ],
-  "verdict": "DANGER",
-  "confidence": 0.91
+  "cautionNotices": [
+    "이 제품은 메밀을 사용한 제품과 같은 제조시설에서 제조하고 있습니다."
+  ]
 }
 ```
 - **`verdict` 값**:
@@ -195,13 +204,13 @@ def extract_text(image_path: str) -> tuple[str, float]:
 
 ### 5.2 에러 응답
 
-| HTTP | `code` | 상황 |
-| :---: | :--- | :--- |
-| `400` | `INVALID_IMAGE` | 형식·크기 오류 |
-| `422` | `TEXT_NOT_FOUND` | 사진에서 원재료명을 찾지 못함 |
-| `429` | `RATE_LIMITED` | 사용자별 호출 한도 초과 (`Retry-After` 헤더 포함) |
-| `502` | `UPSTREAM_ERROR` | OCR·공공데이터 API 오류 |
-| `503` | `QUOTA_EXHAUSTED` | 외부 API 일·월 한도 소진 |
+| HTTP | `code` | 상황 | 구현 상태 |
+| :---: | :--- | :--- | :---: |
+| `400` | `INVALID_IMAGE` | 이미지 형식·크기(10MB 초과)·디코딩 오류 | 구현됨 |
+| `502` | `UPSTREAM_ERROR` | OCR 엔진 처리 오류 | 구현됨 |
+| `422` | `TEXT_NOT_FOUND` | 사진에서 원재료명을 찾지 못함 *(현재 웹 API는 200 `UNCERTAIN`으로 응답)* | 2차 구현 |
+| `429` | `RATE_LIMITED` | 사용자별 호출 한도 초과 (`Retry-After` 헤더 포함) | 2차 구현 |
+| `503` | `QUOTA_EXHAUSTED` | 외부 API 일·월 한도 소진 | 2차 구현 |
 
 ---
 
@@ -233,15 +242,14 @@ def extract_text(image_path: str) -> tuple[str, float]:
 
 ---
 
-## 7. 호출 제한 대응 전략 및 보안 주의사항
+## 7. 호출 제한 대응 전략 (2차 구현 계획) 및 보안 주의사항
 
 | 제한 | 대응 |
 | :--- | :--- |
-| **PaddleOCR 서버 처리 성능** | 모델을 서버 시작 시 1번만 로드, 요청은 작업 큐로 순차 처리, 촬영 이미지는 긴 변 1,500px 정도로 리사이즈 |
-| **Google Vision 대안 월 1,000유닛** | PaddleOCR 신뢰도가 낮을 때만 호출하는 보조 경로로 제한 |
-| **공공데이터 일 10,000회** | 품목보고번호별 응답을 24시간 이상 캐시, 운영 전환 시 활용사례 등록 후 증설 신청 |
-| **공공데이터 초당 제한(코드 23)** | 서버 큐에서 순차 처리, 실패 시 지수 백오프로 재시도 |
-| **사용자 남용** | 사용자당 분석 요청 분당 5회 등 자체 제한 후 429 반환 |
+| **PaddleOCR 서버 처리 성능** | 모델을 1회 로드 후 재사용 *(2차 구현 시 작업 큐 순차 처리 적용)* |
+| **Google Vision 대안 월 1,000유닛** | *(2차 구현)* PaddleOCR 신뢰도가 낮을 때만 호출하는 보조 경로로 제한 |
+| **공공데이터 일 10,000회** | 로컬 SQLite(`haccp_products`) 사전 캐싱 활용 |
+| **사용자 남용** | *(2차 구현)* 사용자당 분석 요청 분당 5회 등 자체 제한 후 429 반환 |
 
 ### 보안·법적 주의사항
 1. 인증키는 서버 환경변수(`.env`)에만 저장하고 클라이언트 코드·깃허브에 절대 올리지 않는다.
