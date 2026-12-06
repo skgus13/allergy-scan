@@ -11,7 +11,7 @@
 - **[API 명세서 (외부 API & 자체 백엔드 API)](./docs/API_SPEC.md)**
 - **[팀원 간 JSON 데이터 포맷 정의서](./docs/DATA_CONTRACTS.md)**
 - **[개발·배포 트러블슈팅 기록](./docs/TROUBLESHOOTING.md)**
-
+- **[실행 화면 (시연 스크린샷 10장)](./docs/DEMO.md)**
 ---
 
 ## 프로젝트 개요 및 기술 스택
